@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MyApi.Data;
+using MyApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,36 +24,47 @@ app.UseHttpsRedirection();
 
 
 // Get all items
-app.MapGet("/items", () =>
+app.MapGet("/items", async (AppDbContext db) =>
 {
-  string message = "Hello World!";
-  return message;
+  return await db.Items.ToListAsync();
 }).WithName("GetAllItems");
 
 // Get a specific item by ID
-app.MapGet("/items/{id:int}", (int id) =>
+app.MapGet("/items/{id:int}", async (AppDbContext db, int id) =>
 {
-  return $"You requested item with ID: {id}";
+  var item = await db.Items.FindAsync(id);
+  return item is not null ? Results.Ok(item) : Results.NotFound();
 }).WithName("GetItemById");
 
 // Add a new item
-app.MapPost("/items", (string message) =>
+app.MapPost("/items", async (AppDbContext db, Item item) =>
 {
-  return message;
+  db.Items.Add(item);
+  await db.SaveChangesAsync();
+  return Results.Created($"/items/{item.ItemId}", item);
 }).WithName("AddItem");
 
 // Update an existing item
-app.MapPut("/items/{id:int}", (int id, string newValue) =>
+app.MapPut("/items/{id:int}", async (AppDbContext db, int id, Item updatedItem) =>
 {
-  return $"Updated item with ID: {id} to new value: {newValue}";
+  var item = await db.Items.FindAsync(id);
+  if (item == null) return Results.NotFound();
+
+  item.ItemName = updatedItem.ItemName;
+  await db.SaveChangesAsync();
+  return Results.Ok(item);
 }).WithName("UpdateItem");
 
 // Delete an item
-app.MapDelete("/items/{id:int}", (int id) =>
+app.MapDelete("/items/{id:int}", async (AppDbContext db, int id) =>
 {
-  return $"Deleted item with ID: {id}";
+  var item = await db.Items.FindAsync(id);
+  if (item == null) return Results.NotFound();
+
+  db.Items.Remove(item);
+  await db.SaveChangesAsync();
+  return Results.Ok(item);
 }).WithName("DeleteItem");
 
 
 app.Run();
-
